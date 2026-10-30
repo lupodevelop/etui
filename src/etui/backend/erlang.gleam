@@ -148,6 +148,18 @@ fn read_with_timeout_ffi(timeout_ms: Int) -> Result(String, ReadFailure) {
   panic as "etui/backend/erlang requires the Erlang target"
 }
 
+/// Cut short the poll that the process `pid` is waiting in, or the next one.
+/// The poll returns `Tick`, so `on_event` runs and can look at whatever the
+/// caller left for it. Wakes sent before a poll starts count as one.
+///
+/// `pid` is the process that runs the app loop, `process.self()` from
+/// `gleam_erlang`.
+@external(erlang, "etui_terminal_ffi", "wake")
+pub fn wake(pid: pid) -> Nil {
+  let _ = pid
+  panic as "etui/backend/erlang requires the Erlang target"
+}
+
 @external(erlang, "etui_terminal_ffi", "install_sigint_cleanup")
 fn install_sigint_cleanup_ffi(cleanup: fn() -> Nil, restore: String) -> Nil {
   let _ = cleanup

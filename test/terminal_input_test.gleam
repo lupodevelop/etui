@@ -72,3 +72,22 @@ pub fn a_zero_wait_poll_keeps_half_a_sequence_test() {
     second |> should.equal(backend.Tick)
   })
 }
+
+@target(erlang)
+@external(erlang, "erlang", "self")
+fn self() -> pid
+
+// A wake sent before the poll starts still ends it at once.
+@target(erlang)
+pub fn a_wake_ends_the_next_poll_test() {
+  let #(event, elapsed) =
+    with_replies_bits([], fn() {
+      erlang.wake(self())
+      let start = monotonic_ms(Millisecond)
+      let assert Ok(#(event, _)) =
+        erlang.new().poll(erlang.blank_state(), 60_000)
+      #(event, monotonic_ms(Millisecond) - start)
+    })
+  event |> should.equal(backend.Tick)
+  { elapsed < 1000 } |> should.equal(True)
+}

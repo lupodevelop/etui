@@ -1,6 +1,6 @@
 -module(etui_terminal_ffi).
 
--export([enter_raw/0, exit_raw/0, window_size/0, monotonic_ms/0, read_with_timeout/1,
+-export([enter_raw/0, exit_raw/0, window_size/0, monotonic_ms/0, read_with_timeout/1, wake/1,
          install_sigint_cleanup/2, uninstall_sigint_cleanup/0,
          write_cleanup/1, watchdog_script/3]).
 
@@ -471,10 +471,16 @@ read_with_timeout(TimeoutMs) ->
     ensure_reader(self()),
     receive
         {etui_input, Bin} -> {ok, Bin};
-        {etui_input_closed} -> {error, input_closed}
+        {etui_input_closed} -> {error, input_closed};
+        {etui_wake} -> {error, read_timeout}
     after TimeoutMs ->
         {error, read_timeout}
     end.
+
+%% Ends the poll in progress, or the next one, with a timeout.
+wake(Pid) ->
+    Pid ! {etui_wake},
+    nil.
 
 ensure_reader(Owner) ->
     case erlang:whereis(etui_kbd_reader) of
