@@ -1,4 +1,6 @@
 @target(erlang)
+import etui/app
+@target(erlang)
 import etui/backend
 @target(erlang)
 import etui/backend/erlang
@@ -126,4 +128,40 @@ pub fn wakes_before_a_poll_count_as_one_test() {
       monotonic_ms(Millisecond) - start
     })
   { elapsed >= 150 } |> should.equal(True)
+}
+
+// The real loop over the real poll: an idle app, a 60 s poll, and a helper
+// process that wakes it three times. Each wake must run on_event. Init, render
+// and cleanup are stubbed so the test does not touch the terminal it runs in.
+@target(erlang)
+pub fn app_run_reacts_to_wakes_while_idle_test() {
+  let #(result, elapsed) =
+    with_replies_bits([], fn() {
+      wake_later(self(), 50)
+      wake_later(self(), 150)
+      wake_later(self(), 250)
+      let start = monotonic_ms(Millisecond)
+      let result =
+        app.run(
+          backend.Backend(
+            ..erlang.new(),
+            init: fn() { Ok(erlang.blank_state()) },
+            render: fn(state, _ops) { Ok(state) },
+            cleanup: fn(_) { Nil },
+          ),
+          0,
+          fn(_) { [] },
+          fn(event, ticks) {
+            case event {
+              backend.Tick -> ticks + 1
+              _ -> ticks
+            }
+          },
+          fn(ticks) { ticks >= 3 },
+          fn(_) { 60_000 },
+        )
+      #(result, monotonic_ms(Millisecond) - start)
+    })
+  result |> should.equal(app.Success(3))
+  { elapsed < 2000 } |> should.equal(True)
 }
