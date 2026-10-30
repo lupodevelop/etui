@@ -110,3 +110,20 @@ pub fn a_wake_ends_a_poll_in_progress_test() {
   event |> should.equal(backend.Tick)
   { elapsed < 1000 } |> should.equal(True)
 }
+
+// Wakes that pile up before a poll are one wake, not one per poll: the
+// second poll has to wait out its timeout.
+@target(erlang)
+pub fn wakes_before_a_poll_count_as_one_test() {
+  let elapsed =
+    with_replies_bits([], fn() {
+      let b = erlang.new()
+      erlang.wake(self())
+      erlang.wake(self())
+      let assert Ok(#(_, s1)) = b.poll(erlang.blank_state(), 60_000)
+      let start = monotonic_ms(Millisecond)
+      let assert Ok(#(_, _)) = b.poll(s1, 200)
+      monotonic_ms(Millisecond) - start
+    })
+  { elapsed >= 150 } |> should.equal(True)
+}

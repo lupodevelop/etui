@@ -472,7 +472,7 @@ read_with_timeout(TimeoutMs) ->
     receive
         {etui_input, Bin} -> {ok, Bin};
         {etui_input_closed} -> {error, input_closed};
-        {etui_wake} -> {error, read_timeout}
+        {etui_wake} -> flush_wakes(), {error, read_timeout}
     after TimeoutMs ->
         {error, read_timeout}
     end.
@@ -481,6 +481,10 @@ read_with_timeout(TimeoutMs) ->
 wake(Pid) ->
     Pid ! {etui_wake},
     nil.
+
+%% Wakes that piled up while nobody polled count as one.
+flush_wakes() ->
+    receive {etui_wake} -> flush_wakes() after 0 -> ok end.
 
 ensure_reader(Owner) ->
     case erlang:whereis(etui_kbd_reader) of
