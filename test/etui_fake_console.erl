@@ -1,5 +1,5 @@
 -module(etui_fake_console).
--export([with_replies/2]).
+-export([with_replies/2, wake_later/2]).
 
 %% Run Action with a fake terminal as the I/O group leader.
 %%
@@ -46,3 +46,8 @@ stop_reader() ->
             exit(Reader, kill),
             receive {'DOWN', Monitor, process, Reader, _} -> ok end
     end.
+
+%% Wake the backend polling in Pid after Ms milliseconds.
+wake_later(Pid, Ms) ->
+    spawn(fun() -> timer:sleep(Ms), etui_terminal_ffi:wake(Pid) end),
+    nil.

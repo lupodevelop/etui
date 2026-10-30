@@ -91,3 +91,22 @@ pub fn a_wake_ends_the_next_poll_test() {
   event |> should.equal(backend.Tick)
   { elapsed < 1000 } |> should.equal(True)
 }
+
+@target(erlang)
+@external(erlang, "etui_fake_console", "wake_later")
+fn wake_later(pid: pid, ms: Int) -> Nil
+
+// A wake that arrives while the poll is waiting ends it.
+@target(erlang)
+pub fn a_wake_ends_a_poll_in_progress_test() {
+  let #(event, elapsed) =
+    with_replies_bits([], fn() {
+      wake_later(self(), 50)
+      let start = monotonic_ms(Millisecond)
+      let assert Ok(#(event, _)) =
+        erlang.new().poll(erlang.blank_state(), 60_000)
+      #(event, monotonic_ms(Millisecond) - start)
+    })
+  event |> should.equal(backend.Tick)
+  { elapsed < 1000 } |> should.equal(True)
+}
