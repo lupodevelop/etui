@@ -184,3 +184,21 @@ pub fn a_wake_still_reports_a_resize_test() {
     })
   event |> should.equal(backend.Resize(100, 40))
 }
+
+// A wake inside the Escape deadline neither drops the Escape nor reports it
+// early: it still arrives as a key press once the deadline has passed.
+@target(erlang)
+pub fn a_wake_inside_the_escape_deadline_keeps_the_escape_test() {
+  let #(woken, event) =
+    with_replies_bits([<<27>>], fn() {
+      let b = erlang.new()
+      let assert Ok(#(first, s1)) = b.poll(erlang.blank_state(), 60_000)
+      first |> should.equal(backend.Tick)
+      erlang.wake(self())
+      let assert Ok(#(woken, s2)) = b.poll(s1, 60_000)
+      let assert Ok(#(event, _)) = b.poll(s2, 60_000)
+      #(woken, event)
+    })
+  woken |> should.equal(backend.Tick)
+  event |> should.equal(backend.KeyPress("esc"))
+}
