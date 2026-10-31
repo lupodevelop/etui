@@ -49,3 +49,24 @@ pub fn wakes_before_a_poll_count_as_one_test() {
   use _ <- promise.map(b.poll(state, 200))
   { now_ms() - start >= 150 } |> should.equal(True)
 }
+
+@target(javascript)
+@external(javascript, "./node_wake_test_ffi.mjs", "resize")
+fn resize(cols: Int, rows: Int) -> Nil
+
+// A wake does not hide a resize, and the resize does not eat the wake: the
+// resize comes first, the next poll ends at once.
+@target(javascript)
+pub fn a_wake_and_a_resize_are_both_delivered_test() {
+  resize(100, 40)
+  node.wake()
+  let b = node.new()
+  use first <- promise.await(b.poll(node.blank_state(), 60_000))
+  let assert Ok(#(event, state)) = first
+  event |> should.equal(backend.Resize(100, 40))
+  let start = now_ms()
+  use second <- promise.map(b.poll(state, 60_000))
+  let assert Ok(#(event, _)) = second
+  event |> should.equal(backend.Tick)
+  { now_ms() - start < 1000 } |> should.equal(True)
+}
