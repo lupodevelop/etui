@@ -6,9 +6,10 @@ All notable changes to étui are listed here.
 
 ### Added
 
-- `etui/backend/erlang.wake(pid)` ends the poll that process is waiting in, or
-  the next one, with a `Tick`. Use it to run `on_event` when something outside
-  the terminal has news. Wakes that pile up count as one.
+- `etui/backend/erlang.wake(pid)` and `etui/backend/node.wake()` end the poll
+  in progress, or the next one, with a `Tick`. Use them to run `on_event` when
+  something outside the terminal has news. Wakes that pile up count as one. The
+  browser backend has no `wake`.
   ([#9](https://github.com/lupodevelop/etui/issues/9))
 
 ## 2.0.2 - 2026-10-30
