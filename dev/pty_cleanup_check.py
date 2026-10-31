@@ -109,4 +109,11 @@ if __name__ == "__main__":
     time.sleep(1)
     ok &= run("sigint", label="sigint idle node", module="etui_wake_idle",
               target="javascript", drew=b"\x1b[1;8H1")
+    time.sleep(1)
+    # A key pressed after a wake still reaches the app.
+    ok &= run("quit", label="quit idle", module="etui_wake_idle",
+              drew=b"\x1b[1;8H1")
+    time.sleep(1)
+    ok &= run("quit", label="quit idle node", module="etui_wake_idle",
+              target="javascript", drew=b"\x1b[1;8H1")
     sys.exit(0 if ok else 1)

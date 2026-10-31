@@ -1,4 +1,5 @@
-//// An idle app for pty_cleanup_check.py: one wake, then a 60 s poll.
+//// An idle app for pty_cleanup_check.py: one wake, then a 60 s poll;
+//// `q` quits.
 //// `gleam run -m etui_wake_idle`, with `--target javascript` for Node.
 
 @target(erlang)
@@ -50,10 +51,11 @@ pub fn main() {
       fn(event, n) {
         case event {
           backend.Tick -> n + 1
+          backend.KeyPress("q") -> -1
           _ -> n
         }
       },
-      fn(_) { False },
+      fn(n) { n < 0 },
       fn(_) { 60_000 },
     )
   Nil
@@ -97,10 +99,11 @@ pub fn main() -> promise.Promise(Nil) {
       fn(event, n) {
         case event {
           backend.Tick -> n + 1
+          backend.KeyPress("q") -> -1
           _ -> n
         }
       },
-      fn(_) { False },
+      fn(n) { n < 0 },
       fn(_) { 60_000 },
     ),
   )
