@@ -2,7 +2,7 @@
 
 All notable changes to étui are listed here.
 
-## Unreleased
+## 2.1.0 - 2026-10-31
 
 ### Added
 
