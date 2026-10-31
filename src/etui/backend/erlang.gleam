@@ -34,6 +34,8 @@ pub opaque type ErlangTerminalState {
 }
 
 /// A state with nothing read yet, for tests of the backend's own functions.
+/// The first poll checks the window size, as the first poll after `init` does
+/// once the idle interval has passed.
 @internal
 pub fn blank_state() -> ErlangTerminalState {
   ErlangTerminalState(
@@ -41,7 +43,7 @@ pub fn blank_state() -> ErlangTerminalState {
     cols: 80,
     rows: 24,
     mouse: False,
-    last_size_check: 0,
+    last_size_check: monotonic_ms_ffi() - size_poll_idle_ms,
     last_size_change: 0,
     pending: "",
     pending_since: 0,

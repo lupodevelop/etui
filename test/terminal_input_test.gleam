@@ -165,3 +165,22 @@ pub fn app_run_reacts_to_wakes_while_idle_test() {
   result |> should.equal(app.Success(3))
   { elapsed < 2000 } |> should.equal(True)
 }
+
+@target(erlang)
+@external(erlang, "etui_fake_console", "with_size")
+fn with_size(cols: Int, rows: Int, action: fn() -> a) -> a
+
+// A wake does not hide a resize that happened while the app was idle.
+@target(erlang)
+pub fn a_wake_still_reports_a_resize_test() {
+  let event =
+    with_size(100, 40, fn() {
+      with_replies_bits([], fn() {
+        erlang.wake(self())
+        let assert Ok(#(event, _)) =
+          erlang.new().poll(erlang.blank_state(), 60_000)
+        event
+      })
+    })
+  event |> should.equal(backend.Resize(100, 40))
+}
