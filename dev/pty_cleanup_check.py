@@ -34,7 +34,7 @@ RESTORE = {
 }
 
 
-def run(ending, env=None, label=None):
+def run(ending, env=None, label=None, module="etui_lab"):
     master, slave = pty.openpty()
     os.set_blocking(master, False)
 
@@ -43,7 +43,7 @@ def run(ending, env=None, label=None):
         fcntl.ioctl(0, termios.TIOCSCTTY, 0)
 
     app = subprocess.Popen(
-        ["gleam", "run", "-m", "etui_lab"], cwd=REPO,
+        ["gleam", "run", "-m", module], cwd=REPO,
         stdin=slave, stdout=slave, stderr=slave,
         preexec_fn=own_terminal, env={**os.environ, **(env or {})},
     )
@@ -98,4 +98,8 @@ if __name__ == "__main__":
     ok &= run("sigint", env={"ERL_FLAGS": "+B"}, label="sigint +B")
     time.sleep(1)
     ok &= run("sigint", env={"ERL_AFLAGS": "+Bd"}, label="sigint +Bd")
+    time.sleep(1)
+    # Idle in a 60 s poll after a wake, not in the lab's 16 ms one.
+    ok &= run("sigint", env={"ERL_FLAGS": "+B"}, label="sigint idle +B",
+              module="etui_wake_idle")
     sys.exit(0 if ok else 1)
