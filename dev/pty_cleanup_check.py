@@ -34,7 +34,8 @@ RESTORE = {
 }
 
 
-def run(ending, env=None, label=None, module="etui_lab"):
+def run(ending, env=None, label=None, module="etui_lab", target="erlang",
+        drew=None):
     master, slave = pty.openpty()
     os.set_blocking(master, False)
 
@@ -43,7 +44,7 @@ def run(ending, env=None, label=None, module="etui_lab"):
         fcntl.ioctl(0, termios.TIOCSCTTY, 0)
 
     app = subprocess.Popen(
-        ["gleam", "run", "-m", module], cwd=REPO,
+        ["gleam", "run", "--target", target, "-m", module], cwd=REPO,
         stdin=slave, stdout=slave, stderr=slave,
         preexec_fn=own_terminal, env={**os.environ, **(env or {})},
     )
@@ -64,6 +65,7 @@ def run(ending, env=None, label=None, module="etui_lab"):
 
     pump(15)                      # compile, then draw the first frame
     mark = len(out)
+    woke = drew is None or drew in bytes(out)
 
     if ending == "quit":
         os.write(master, b"q")
@@ -84,6 +86,8 @@ def run(ending, env=None, label=None, module="etui_lab"):
     os.close(master)
     tail = bytes(out[mark:])
     missing = [name for name, seq in RESTORE.items() if seq not in tail]
+    if not woke:
+        missing.append(f"{drew!r} never drawn")
     name = label or ending
     print(f"  {name:16} {'ok' if not missing else 'MISSING ' + ', '.join(missing)}")
     return not missing
@@ -101,5 +105,8 @@ if __name__ == "__main__":
     time.sleep(1)
     # Idle in a 60 s poll after a wake, not in the lab's 16 ms one.
     ok &= run("sigint", env={"ERL_FLAGS": "+B"}, label="sigint idle +B",
-              module="etui_wake_idle")
+              module="etui_wake_idle", drew=b"\x1b[1;8H1")
+    time.sleep(1)
+    ok &= run("sigint", label="sigint idle node", module="etui_wake_idle",
+              target="javascript", drew=b"\x1b[1;8H1")
     sys.exit(0 if ok else 1)

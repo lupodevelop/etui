@@ -1,4 +1,5 @@
 //// An idle app for pty_cleanup_check.py: one wake, then a 60 s poll.
+//// `gleam run -m etui_wake_idle`, with `--target javascript` for Node.
 
 @target(erlang)
 import etui/app
@@ -55,5 +56,53 @@ pub fn main() {
       fn(_) { False },
       fn(_) { 60_000 },
     )
+  Nil
+}
+
+@target(javascript)
+import etui/app
+@target(javascript)
+import etui/backend
+@target(javascript)
+import etui/backend/node
+@target(javascript)
+import etui/buffer
+@target(javascript)
+import etui/geometry.{type Rect}
+@target(javascript)
+import etui/widgets/paragraph
+@target(javascript)
+import gleam/int
+@target(javascript)
+import gleam/javascript/promise
+
+@target(javascript)
+@external(javascript, "./wake_idle_ffi.mjs", "after")
+fn after(ms: Int, f: fn() -> Nil) -> Nil
+
+@target(javascript)
+pub fn main() -> promise.Promise(Nil) {
+  after(1000, node.wake)
+  use _ <- promise.map(
+    app.run_buffered(
+      node.new(),
+      0,
+      fn(n: Int, screen: Rect) {
+        buffer.buffer_new(screen)
+        |> paragraph.render(
+          screen,
+          paragraph.paragraph_new("wakes: " <> int.to_string(n)),
+        )
+      },
+      fn(event, n) {
+        case event {
+          backend.Tick -> n + 1
+          _ -> n
+        }
+      },
+      fn(_) { False },
+      fn(_) { 60_000 },
+    ),
+  )
   Nil
 }
