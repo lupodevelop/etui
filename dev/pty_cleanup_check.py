@@ -21,7 +21,7 @@ three different ways, and reads back what arrived on the terminal.
             a property of the VM, not of etui.
 """
 
-import os, pty, select, signal, subprocess, sys, time, fcntl, termios
+import os, pty, select, signal, struct, subprocess, sys, time, fcntl, termios
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RESTORE = {
@@ -34,10 +34,17 @@ RESTORE = {
 }
 
 
+def set_size(fd, cols, rows):
+    # The kernel sends SIGWINCH to the foreground process group.
+    fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
+
+
 def run(ending, env=None, label=None, module="etui_lab", target="erlang",
-        drew=None):
+        drew=None, after=None):
     master, slave = pty.openpty()
     os.set_blocking(master, False)
+    if ending == "resize":
+        set_size(slave, 80, 24)
 
     def own_terminal():
         os.setsid()
@@ -71,6 +78,10 @@ def run(ending, env=None, label=None, module="etui_lab", target="erlang",
         os.write(master, b"q")
     elif ending == "kill":
         os.killpg(os.getpgid(app.pid), signal.SIGKILL)
+    elif ending == "resize":
+        set_size(master, 100, 40)
+        pump(10)              # the second wake, at 18 s, picks the size up
+        os.write(master, b"q")
     elif ending == "sigint":
         os.killpg(os.getpgid(app.pid), signal.SIGINT)
     pump(8)
@@ -86,6 +97,8 @@ def run(ending, env=None, label=None, module="etui_lab", target="erlang",
     os.close(master)
     tail = bytes(out[mark:])
     missing = [name for name, seq in RESTORE.items() if seq not in tail]
+    if after is not None and after not in tail:
+        missing.append(f"{after!r} never drawn")
     if not woke:
         missing.append(f"{drew!r} never drawn")
     name = label or ending
@@ -116,4 +129,11 @@ if __name__ == "__main__":
     time.sleep(1)
     ok &= run("quit", label="quit idle node", module="etui_wake_idle",
               target="javascript", drew=b"\x1b[1;8H1")
+    time.sleep(1)
+    # A resize that happens while the app idles shows up on the next wake.
+    ok &= run("resize", label="resize idle", module="etui_wake_idle",
+              after=b"\x1b[40;1H")
+    time.sleep(1)
+    ok &= run("resize", label="resize idle node", module="etui_wake_idle",
+              target="javascript", after=b"\x1b[40;1H")
     sys.exit(0 if ok else 1)

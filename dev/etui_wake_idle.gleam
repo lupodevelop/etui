@@ -1,4 +1,4 @@
-//// An idle app for pty_cleanup_check.py: one wake, then a 60 s poll;
+//// An idle app for pty_cleanup_check.py: a wake at 1 s and at 18 s, a 60 s poll;
 //// `q` quits.
 //// `gleam run -m etui_wake_idle`, with `--target javascript` for Node.
 
@@ -85,6 +85,7 @@ fn after(ms: Int, f: fn() -> Nil) -> Nil
 @target(javascript)
 pub fn main() -> promise.Promise(Nil) {
   after(1000, node.wake)
+  after(18_000, node.wake)
   use _ <- promise.map(
     app.run_buffered(
       node.new(),
