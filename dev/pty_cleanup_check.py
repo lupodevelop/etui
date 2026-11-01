@@ -34,6 +34,13 @@ RESTORE = {
 }
 
 
+SIGNALS = {
+    "sigint": signal.SIGINT,
+    "sigterm": signal.SIGTERM,
+    "sighup": signal.SIGHUP,
+}
+
+
 def set_size(fd, cols, rows):
     # The kernel sends SIGWINCH to the foreground process group.
     fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
@@ -82,8 +89,8 @@ def run(ending, env=None, label=None, module="etui_lab", target="erlang",
         set_size(master, 100, 40)
         pump(10)              # the second wake, at 18 s, picks the size up
         os.write(master, b"q")
-    elif ending == "sigint":
-        os.killpg(os.getpgid(app.pid), signal.SIGINT)
+    elif ending in SIGNALS:
+        os.killpg(os.getpgid(app.pid), SIGNALS[ending])
     pump(8)
 
     try:
@@ -136,4 +143,8 @@ if __name__ == "__main__":
     time.sleep(1)
     ok &= run("resize", label="resize idle node", module="etui_wake_idle",
               target="javascript", after=b"\x1b[40;1H")
+    for name in ("sigterm", "sighup"):
+        time.sleep(1)
+        ok &= run(name, label=f"{name} idle node", module="etui_wake_idle",
+                  target="javascript", drew=b"\x1b[1;8H1")
     sys.exit(0 if ok else 1)
