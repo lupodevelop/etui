@@ -85,6 +85,9 @@ def run(ending, env=None, label=None, module="etui_lab", target="erlang",
         os.write(master, b"q")
     elif ending == "kill":
         os.killpg(os.getpgid(app.pid), signal.SIGKILL)
+    elif ending == "burst":
+        pump(14)              # the burst runs from 19 s, for about a second
+        os.write(master, b"q")
     elif ending == "resize":
         set_size(master, 100, 40)
         pump(10)              # the second wake, at 18 s, picks the size up
@@ -143,6 +146,12 @@ if __name__ == "__main__":
     time.sleep(1)
     ok &= run("resize", label="resize idle node", module="etui_wake_idle",
               target="javascript", after=b"\x1b[40;1H")
+    time.sleep(1)
+    # A burst of wakes leaves the app answering keys.
+    ok &= run("burst", label="burst idle", module="etui_wake_idle")
+    time.sleep(1)
+    ok &= run("burst", label="burst idle node", module="etui_wake_idle",
+              target="javascript")
     for name in ("sigterm", "sighup"):
         time.sleep(1)
         ok &= run(name, label=f"{name} idle node", module="etui_wake_idle",
