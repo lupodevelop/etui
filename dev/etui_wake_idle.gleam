@@ -48,6 +48,10 @@ pub fn main() {
     spawn(fn() {
       sleep(1000)
       erlang.wake(parent)
+      sleep(17_000)
+      erlang.wake(parent)
+      sleep(1000)
+      burst(parent, 200)
     })
   let _ =
     app.run_buffered(
