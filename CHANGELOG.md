@@ -2,6 +2,15 @@
 
 All notable changes to étui are listed here.
 
+## 2.1.0 - 2026-12-05
+
+### Added
+
+- `etui/backend/node.wake()`, and the function `etui/backend/erlang.waker()`
+  returns, end the poll in progress, or the next one, with a `Tick`. Use them
+  to run `on_event` when something outside the terminal has news. Wakes that
+  pile up count as one. ([#9](https://github.com/lupodevelop/etui/issues/9))
+
 ## 2.0.2 - 2026-10-30
 
 ### Fixed

@@ -21,7 +21,7 @@ three different ways, and reads back what arrived on the terminal.
             a property of the VM, not of etui.
 """
 
-import os, pty, select, signal, subprocess, sys, time, fcntl, termios
+import os, pty, select, signal, struct, subprocess, sys, time, fcntl, termios
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RESTORE = {
@@ -34,16 +34,31 @@ RESTORE = {
 }
 
 
-def run(ending, env=None, label=None):
+SIGNALS = {
+    "sigint": signal.SIGINT,
+    "sigterm": signal.SIGTERM,
+    "sighup": signal.SIGHUP,
+}
+
+
+def set_size(fd, cols, rows):
+    # The kernel sends SIGWINCH to the foreground process group.
+    fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
+
+
+def run(ending, env=None, label=None, module="etui_lab", target="erlang",
+        drew=None, after=None):
     master, slave = pty.openpty()
     os.set_blocking(master, False)
+    if ending == "resize":
+        set_size(slave, 80, 24)
 
     def own_terminal():
         os.setsid()
         fcntl.ioctl(0, termios.TIOCSCTTY, 0)
 
     app = subprocess.Popen(
-        ["gleam", "run", "-m", "etui_lab"], cwd=REPO,
+        ["gleam", "run", "--target", target, "-m", module], cwd=REPO,
         stdin=slave, stdout=slave, stderr=slave,
         preexec_fn=own_terminal, env={**os.environ, **(env or {})},
     )
@@ -64,13 +79,21 @@ def run(ending, env=None, label=None):
 
     pump(15)                      # compile, then draw the first frame
     mark = len(out)
+    woke = drew is None or drew in bytes(out)
 
     if ending == "quit":
         os.write(master, b"q")
     elif ending == "kill":
         os.killpg(os.getpgid(app.pid), signal.SIGKILL)
-    elif ending == "sigint":
-        os.killpg(os.getpgid(app.pid), signal.SIGINT)
+    elif ending == "burst":
+        pump(14)              # the burst runs from 19 s, for about a second
+        os.write(master, b"q")
+    elif ending == "resize":
+        set_size(master, 100, 40)
+        pump(10)              # the second wake, at 18 s, picks the size up
+        os.write(master, b"q")
+    elif ending in SIGNALS:
+        os.killpg(os.getpgid(app.pid), SIGNALS[ending])
     pump(8)
 
     try:
@@ -84,6 +107,10 @@ def run(ending, env=None, label=None):
     os.close(master)
     tail = bytes(out[mark:])
     missing = [name for name, seq in RESTORE.items() if seq not in tail]
+    if after is not None and after not in tail:
+        missing.append(f"{after!r} never drawn")
+    if not woke:
+        missing.append(f"{drew!r} never drawn")
     name = label or ending
     print(f"  {name:16} {'ok' if not missing else 'MISSING ' + ', '.join(missing)}")
     return not missing
@@ -98,4 +125,35 @@ if __name__ == "__main__":
     ok &= run("sigint", env={"ERL_FLAGS": "+B"}, label="sigint +B")
     time.sleep(1)
     ok &= run("sigint", env={"ERL_AFLAGS": "+Bd"}, label="sigint +Bd")
+    time.sleep(1)
+    # Idle in a 60 s poll after a wake, not in the lab's 16 ms one.
+    ok &= run("sigint", env={"ERL_FLAGS": "+B"}, label="sigint idle +B",
+              module="etui_wake_idle", drew=b"\x1b[1;8H1")
+    time.sleep(1)
+    ok &= run("sigint", label="sigint idle node", module="etui_wake_idle",
+              target="javascript", drew=b"\x1b[1;8H1")
+    time.sleep(1)
+    # A key pressed after a wake still reaches the app.
+    ok &= run("quit", label="quit idle", module="etui_wake_idle",
+              drew=b"\x1b[1;8H1")
+    time.sleep(1)
+    ok &= run("quit", label="quit idle node", module="etui_wake_idle",
+              target="javascript", drew=b"\x1b[1;8H1")
+    time.sleep(1)
+    # A resize that happens while the app idles shows up on the next wake.
+    ok &= run("resize", label="resize idle", module="etui_wake_idle",
+              after=b"\x1b[40;1H")
+    time.sleep(1)
+    ok &= run("resize", label="resize idle node", module="etui_wake_idle",
+              target="javascript", after=b"\x1b[40;1H")
+    time.sleep(1)
+    # A burst of wakes leaves the app answering keys.
+    ok &= run("burst", label="burst idle", module="etui_wake_idle")
+    time.sleep(1)
+    ok &= run("burst", label="burst idle node", module="etui_wake_idle",
+              target="javascript")
+    for name in ("sigterm", "sighup"):
+        time.sleep(1)
+        ok &= run(name, label=f"{name} idle node", module="etui_wake_idle",
+                  target="javascript", drew=b"\x1b[1;8H1")
     sys.exit(0 if ok else 1)

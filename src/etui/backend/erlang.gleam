@@ -34,6 +34,8 @@ pub opaque type ErlangTerminalState {
 }
 
 /// A state with nothing read yet, for tests of the backend's own functions.
+/// The first poll checks the window size, as the first poll after `init` does
+/// once the idle interval has passed.
 @internal
 pub fn blank_state() -> ErlangTerminalState {
   ErlangTerminalState(
@@ -41,7 +43,7 @@ pub fn blank_state() -> ErlangTerminalState {
     cols: 80,
     rows: 24,
     mouse: False,
-    last_size_check: 0,
+    last_size_check: monotonic_ms_ffi() - size_poll_idle_ms,
     last_size_change: 0,
     pending: "",
     pending_since: 0,
@@ -145,6 +147,18 @@ type ReadFailure {
 @external(erlang, "etui_terminal_ffi", "read_with_timeout")
 fn read_with_timeout_ffi(timeout_ms: Int) -> Result(String, ReadFailure) {
   let _ = timeout_ms
+  panic as "etui/backend/erlang requires the Erlang target"
+}
+
+/// A function that cuts short the poll in progress, or the next one, of the
+/// process that made it. The poll returns `Tick`, so `on_event` runs and can
+/// look at whatever the caller left for it. Wakes sent before a poll starts
+/// count as one.
+///
+/// Call `waker` in the process that runs the app, before `app.run`, and pass
+/// the result to whatever has news for it. Any process may call it.
+@external(erlang, "etui_terminal_ffi", "waker")
+pub fn waker() -> fn() -> Nil {
   panic as "etui/backend/erlang requires the Erlang target"
 }
 

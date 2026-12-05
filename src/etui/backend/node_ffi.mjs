@@ -14,6 +14,7 @@ let rawModeActive = false;
 let inputBuffer = [];
 let inputResolvers = [];
 let resizeQueue = [];
+let wakePending = false;
 
 // ─── Terminal control ─────────────────────────────────────────────
 
@@ -79,16 +80,28 @@ export function monotonicMs() {
 
 // ─── Reading ──────────────────────────────────────────────────────
 
+/// Ends the read in progress, or the next one, with "". Resolves every waiter:
+/// one whose timeout already fired is still queued and would swallow the wake.
+export function wake() {
+  wakePending = true;
+  while (inputResolvers.length > 0) inputResolvers.shift()(null);
+}
+
 /// The bytes waiting to be read, or "" if none arrived before the timeout.
 export async function readChunk(timeoutMs) {
   if (inputBuffer.length > 0) return inputBuffer.shift();
   if (resizeQueue.length > 0) return "";
+  if (wakePending) {
+    wakePending = false;
+    return "";
+  }
   const result = await Promise.race([
     new Promise((resolve) => inputResolvers.push(resolve)),
     new Promise((resolve) => setTimeout(() => resolve("timeout"), timeoutMs)),
   ]);
   if (result === "timeout") return "";
   if (inputBuffer.length > 0) return inputBuffer.shift();
+  wakePending = false;
   return "";
 }
 

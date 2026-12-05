@@ -95,7 +95,7 @@ def run_tests(work, target):
     return "invalid run", output
 
 
-def main():
+def main(mutations=MUTATIONS):
     failed = False
     with tempfile.TemporaryDirectory(prefix="etui-unicode-mutations-") as tmp:
         work = Path(tmp) / "etui"
@@ -110,7 +110,7 @@ def main():
                 print(f"Baseline failed ({target}): {status}\n{output}")
                 return 1
             print(f"baseline passed ({target})", flush=True)
-        for mutation in MUTATIONS:
+        for mutation in mutations:
             path = work / mutation.path
             original = path.read_text()
             if original.count(mutation.before) != mutation.occurrences:

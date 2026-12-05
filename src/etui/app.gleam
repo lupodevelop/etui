@@ -257,6 +257,9 @@ pub fn run_buffered(
 /// auto-ticked every frame. Use when your UI has spinners, blinking widgets,
 /// marquees, or any frame-dependent animation, no manual tick needed.
 ///
+/// The animation advances once per event, whatever the event is: a timeout
+/// `Tick`, a key press, or a wake. Frequent wakes make it run faster.
+///
 /// ```gleam
 /// app.run_animated(
 ///   default.new(),

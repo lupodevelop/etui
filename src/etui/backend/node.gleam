@@ -146,6 +146,15 @@ fn read_chunk_ffi(timeout_ms: Int) -> promise.Promise(String) {
 }
 
 @target(javascript)
+/// Cut short the poll in progress, or the next one. The poll returns `Tick`,
+/// so `on_event` runs and can look at whatever the caller left for it. Wakes
+/// sent before a poll starts count as one.
+@external(javascript, "./node_ffi.mjs", "wake")
+pub fn wake() -> Nil {
+  panic as "etui/backend/node requires the JavaScript target"
+}
+
+@target(javascript)
 @external(javascript, "./node_ffi.mjs", "takeResize")
 fn take_resize_ffi() -> List(Int) {
   panic as "requires the JavaScript target"
