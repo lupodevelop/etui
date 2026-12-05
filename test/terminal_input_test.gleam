@@ -82,8 +82,7 @@ pub fn a_wake_ends_the_next_poll_test() {
     with_replies_bits([], fn() {
       erlang.waker()()
       let start = monotonic_ms(Millisecond)
-      let assert Ok(#(event, _)) =
-        erlang.new().poll(erlang.blank_state(), 60_000)
+      let assert Ok(#(event, _)) = erlang.new().poll(erlang.blank_state(), 5000)
       #(event, monotonic_ms(Millisecond) - start)
     })
   event |> should.equal(backend.Tick)
@@ -101,8 +100,7 @@ pub fn a_wake_ends_a_poll_in_progress_test() {
     with_replies_bits([], fn() {
       wake_later(erlang.waker(), 50)
       let start = monotonic_ms(Millisecond)
-      let assert Ok(#(event, _)) =
-        erlang.new().poll(erlang.blank_state(), 60_000)
+      let assert Ok(#(event, _)) = erlang.new().poll(erlang.blank_state(), 5000)
       #(event, monotonic_ms(Millisecond) - start)
     })
   event |> should.equal(backend.Tick)
@@ -119,7 +117,7 @@ pub fn wakes_before_a_poll_count_as_one_test() {
       let wake = erlang.waker()
       wake()
       wake()
-      let assert Ok(#(_, s1)) = b.poll(erlang.blank_state(), 60_000)
+      let assert Ok(#(_, s1)) = b.poll(erlang.blank_state(), 5000)
       let start = monotonic_ms(Millisecond)
       let assert Ok(#(_, _)) = b.poll(s1, 200)
       monotonic_ms(Millisecond) - start
@@ -127,7 +125,7 @@ pub fn wakes_before_a_poll_count_as_one_test() {
   { elapsed >= 150 } |> should.equal(True)
 }
 
-// The real loop over the real poll: an idle app, a 60 s poll, and a helper
+// The real loop over the real poll: an idle app, a 5 s poll, and a helper
 // process that wakes it three times. Each wake must run on_event. Init, render
 // and cleanup are stubbed so the test does not touch the terminal it runs in.
 @target(erlang)
@@ -155,7 +153,7 @@ pub fn app_run_reacts_to_wakes_while_idle_test() {
             }
           },
           fn(ticks) { ticks >= 3 },
-          fn(_) { 60_000 },
+          fn(_) { 5000 },
         )
       #(result, monotonic_ms(Millisecond) - start)
     })
@@ -175,7 +173,7 @@ pub fn a_wake_still_reports_a_resize_test() {
       with_replies_bits([], fn() {
         erlang.waker()()
         let assert Ok(#(event, _)) =
-          erlang.new().poll(erlang.blank_state(), 60_000)
+          erlang.new().poll(erlang.blank_state(), 5000)
         event
       })
     })
@@ -189,11 +187,11 @@ pub fn a_wake_inside_the_escape_deadline_keeps_the_escape_test() {
   let #(woken, event) =
     with_replies_bits([<<27>>], fn() {
       let b = erlang.new()
-      let assert Ok(#(first, s1)) = b.poll(erlang.blank_state(), 60_000)
+      let assert Ok(#(first, s1)) = b.poll(erlang.blank_state(), 5000)
       first |> should.equal(backend.Tick)
       erlang.waker()()
-      let assert Ok(#(woken, s2)) = b.poll(s1, 60_000)
-      let assert Ok(#(event, _)) = b.poll(s2, 60_000)
+      let assert Ok(#(woken, s2)) = b.poll(s1, 5000)
+      let assert Ok(#(event, _)) = b.poll(s2, 5000)
       #(woken, event)
     })
   woken |> should.equal(backend.Tick)

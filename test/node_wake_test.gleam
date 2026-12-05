@@ -20,7 +20,7 @@ fn now_ms() -> Int
 pub fn a_wake_ends_the_next_poll_test() {
   node.wake()
   let start = now_ms()
-  use polled <- promise.map(node.new().poll(node.blank_state(), 60_000))
+  use polled <- promise.map(node.new().poll(node.blank_state(), 5000))
   let assert Ok(#(event, _)) = polled
   event |> should.equal(backend.Tick)
   { now_ms() - start < 1000 } |> should.equal(True)
@@ -31,7 +31,7 @@ pub fn a_wake_ends_the_next_poll_test() {
 pub fn a_wake_ends_a_poll_in_progress_test() {
   after(50, node.wake)
   let start = now_ms()
-  use polled <- promise.map(node.new().poll(node.blank_state(), 60_000))
+  use polled <- promise.map(node.new().poll(node.blank_state(), 5000))
   let assert Ok(#(event, _)) = polled
   event |> should.equal(backend.Tick)
   { now_ms() - start < 1000 } |> should.equal(True)
@@ -43,7 +43,19 @@ pub fn wakes_before_a_poll_count_as_one_test() {
   node.wake()
   node.wake()
   let b = node.new()
-  use first <- promise.await(b.poll(node.blank_state(), 60_000))
+  use first <- promise.await(b.poll(node.blank_state(), 5000))
+  let assert Ok(#(_, state)) = first
+  let start = now_ms()
+  use _ <- promise.map(b.poll(state, 200))
+  { now_ms() - start >= 150 } |> should.equal(True)
+}
+
+// A wake that ends a poll in progress is used up: the next poll waits.
+@target(javascript)
+pub fn a_wake_during_a_poll_ends_only_that_poll_test() {
+  after(50, node.wake)
+  let b = node.new()
+  use first <- promise.await(b.poll(node.blank_state(), 5000))
   let assert Ok(#(_, state)) = first
   let start = now_ms()
   use _ <- promise.map(b.poll(state, 200))
@@ -61,11 +73,11 @@ pub fn a_wake_and_a_resize_are_both_delivered_test() {
   resize(100, 40)
   node.wake()
   let b = node.new()
-  use first <- promise.await(b.poll(node.blank_state(), 60_000))
+  use first <- promise.await(b.poll(node.blank_state(), 5000))
   let assert Ok(#(event, state)) = first
   event |> should.equal(backend.Resize(100, 40))
   let start = now_ms()
-  use second <- promise.map(b.poll(state, 60_000))
+  use second <- promise.map(b.poll(state, 5000))
   let assert Ok(#(event, _)) = second
   event |> should.equal(backend.Tick)
   { now_ms() - start < 1000 } |> should.equal(True)
