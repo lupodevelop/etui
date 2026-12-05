@@ -75,16 +75,12 @@ pub fn a_zero_wait_poll_keeps_half_a_sequence_test() {
   })
 }
 
-@target(erlang)
-@external(erlang, "erlang", "self")
-fn self() -> pid
-
 // A wake sent before the poll starts still ends it at once.
 @target(erlang)
 pub fn a_wake_ends_the_next_poll_test() {
   let #(event, elapsed) =
     with_replies_bits([], fn() {
-      erlang.wake(self())
+      erlang.waker()()
       let start = monotonic_ms(Millisecond)
       let assert Ok(#(event, _)) =
         erlang.new().poll(erlang.blank_state(), 60_000)
@@ -96,14 +92,14 @@ pub fn a_wake_ends_the_next_poll_test() {
 
 @target(erlang)
 @external(erlang, "etui_fake_console", "wake_later")
-fn wake_later(pid: pid, ms: Int) -> Nil
+fn wake_later(wake: fn() -> Nil, ms: Int) -> Nil
 
 // A wake that arrives while the poll is waiting ends it.
 @target(erlang)
 pub fn a_wake_ends_a_poll_in_progress_test() {
   let #(event, elapsed) =
     with_replies_bits([], fn() {
-      wake_later(self(), 50)
+      wake_later(erlang.waker(), 50)
       let start = monotonic_ms(Millisecond)
       let assert Ok(#(event, _)) =
         erlang.new().poll(erlang.blank_state(), 60_000)
@@ -120,8 +116,9 @@ pub fn wakes_before_a_poll_count_as_one_test() {
   let elapsed =
     with_replies_bits([], fn() {
       let b = erlang.new()
-      erlang.wake(self())
-      erlang.wake(self())
+      let wake = erlang.waker()
+      wake()
+      wake()
       let assert Ok(#(_, s1)) = b.poll(erlang.blank_state(), 60_000)
       let start = monotonic_ms(Millisecond)
       let assert Ok(#(_, _)) = b.poll(s1, 200)
@@ -137,9 +134,9 @@ pub fn wakes_before_a_poll_count_as_one_test() {
 pub fn app_run_reacts_to_wakes_while_idle_test() {
   let #(result, elapsed) =
     with_replies_bits([], fn() {
-      wake_later(self(), 50)
-      wake_later(self(), 150)
-      wake_later(self(), 250)
+      wake_later(erlang.waker(), 50)
+      wake_later(erlang.waker(), 150)
+      wake_later(erlang.waker(), 250)
       let start = monotonic_ms(Millisecond)
       let result =
         app.run(
@@ -176,7 +173,7 @@ pub fn a_wake_still_reports_a_resize_test() {
   let event =
     with_size(100, 40, fn() {
       with_replies_bits([], fn() {
-        erlang.wake(self())
+        erlang.waker()()
         let assert Ok(#(event, _)) =
           erlang.new().poll(erlang.blank_state(), 60_000)
         event
@@ -194,7 +191,7 @@ pub fn a_wake_inside_the_escape_deadline_keeps_the_escape_test() {
       let b = erlang.new()
       let assert Ok(#(first, s1)) = b.poll(erlang.blank_state(), 60_000)
       first |> should.equal(backend.Tick)
-      erlang.wake(self())
+      erlang.waker()()
       let assert Ok(#(woken, s2)) = b.poll(s1, 60_000)
       let assert Ok(#(event, _)) = b.poll(s2, 60_000)
       #(woken, event)

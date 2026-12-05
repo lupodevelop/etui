@@ -18,10 +18,6 @@ import etui/widgets/paragraph
 import gleam/int
 
 @target(erlang)
-@external(erlang, "erlang", "self")
-fn self() -> pid
-
-@target(erlang)
 @external(erlang, "erlang", "spawn")
 fn spawn(f: fn() -> Nil) -> pid
 
@@ -30,28 +26,28 @@ fn spawn(f: fn() -> Nil) -> pid
 fn sleep(ms: Int) -> Nil
 
 @target(erlang)
-fn burst(parent: pid, left: Int) -> Nil {
+fn burst(wake: fn() -> Nil, left: Int) -> Nil {
   case left {
     0 -> Nil
     _ -> {
-      erlang.wake(parent)
+      wake()
       sleep(5)
-      burst(parent, left - 1)
+      burst(wake, left - 1)
     }
   }
 }
 
 @target(erlang)
 pub fn main() {
-  let parent = self()
+  let wake = erlang.waker()
   let _ =
     spawn(fn() {
       sleep(1000)
-      erlang.wake(parent)
+      wake()
       sleep(17_000)
-      erlang.wake(parent)
+      wake()
       sleep(1000)
-      burst(parent, 200)
+      burst(wake, 200)
     })
   let _ =
     app.run_buffered(

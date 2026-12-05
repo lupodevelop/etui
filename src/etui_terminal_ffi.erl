@@ -1,6 +1,6 @@
 -module(etui_terminal_ffi).
 
--export([enter_raw/0, exit_raw/0, window_size/0, monotonic_ms/0, read_with_timeout/1, wake/1,
+-export([enter_raw/0, exit_raw/0, window_size/0, monotonic_ms/0, read_with_timeout/1, waker/0,
          install_sigint_cleanup/2, uninstall_sigint_cleanup/0,
          write_cleanup/1, watchdog_script/3]).
 
@@ -477,10 +477,11 @@ read_with_timeout(TimeoutMs) ->
         {error, read_timeout}
     end.
 
-%% Ends the poll in progress, or the next one, with a timeout.
-wake(Pid) ->
-    Pid ! {etui_wake},
-    nil.
+%% A fun that ends the caller's poll in progress, or its next one, with a
+%% timeout.
+waker() ->
+    Pid = self(),
+    fun() -> Pid ! {etui_wake}, nil end.
 
 %% Wakes that piled up while nobody polled count as one.
 flush_wakes() ->

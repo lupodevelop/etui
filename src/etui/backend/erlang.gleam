@@ -150,15 +150,15 @@ fn read_with_timeout_ffi(timeout_ms: Int) -> Result(String, ReadFailure) {
   panic as "etui/backend/erlang requires the Erlang target"
 }
 
-/// Cut short the poll that the process `pid` is waiting in, or the next one.
-/// The poll returns `Tick`, so `on_event` runs and can look at whatever the
-/// caller left for it. Wakes sent before a poll starts count as one.
+/// A function that cuts short the poll in progress, or the next one, of the
+/// process that made it. The poll returns `Tick`, so `on_event` runs and can
+/// look at whatever the caller left for it. Wakes sent before a poll starts
+/// count as one.
 ///
-/// `pid` is the process that runs the app loop, `process.self()` from
-/// `gleam_erlang`.
-@external(erlang, "etui_terminal_ffi", "wake")
-pub fn wake(pid: pid) -> Nil {
-  let _ = pid
+/// Call `waker` in the process that runs the app, before `app.run`, and pass
+/// the result to whatever has news for it. Any process may call it.
+@external(erlang, "etui_terminal_ffi", "waker")
+pub fn waker() -> fn() -> Nil {
   panic as "etui/backend/erlang requires the Erlang target"
 }
 

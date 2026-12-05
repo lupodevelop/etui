@@ -60,7 +60,7 @@ stop_reader() ->
             receive {'DOWN', Monitor, process, Reader, _} -> ok end
     end.
 
-%% Wake the backend polling in Pid after Ms milliseconds.
-wake_later(Pid, Ms) ->
-    spawn(fun() -> timer:sleep(Ms), etui_terminal_ffi:wake(Pid) end),
+%% Call Wake from another process after Ms milliseconds.
+wake_later(Wake, Ms) ->
+    spawn(fun() -> timer:sleep(Ms), Wake() end),
     nil.
