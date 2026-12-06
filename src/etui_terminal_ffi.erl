@@ -466,7 +466,16 @@ window_size() ->
             {error, could_not_get_window_size}
     end.
 
-%% Non-blocking read via persistent actor.
+%% Non-blocking read via persistent actor. A read that may not wait leaves
+%% wakes in the mailbox for the next read that may.
+read_with_timeout(0) ->
+    ensure_reader(self()),
+    receive
+        {etui_input, Bin} -> {ok, Bin};
+        {etui_input_closed} -> {error, input_closed}
+    after 0 ->
+        {error, read_timeout}
+    end;
 read_with_timeout(TimeoutMs) ->
     ensure_reader(self()),
     receive
@@ -477,8 +486,8 @@ read_with_timeout(TimeoutMs) ->
         {error, read_timeout}
     end.
 
-%% A fun that ends the caller's poll in progress, or its next one, with a
-%% timeout.
+%% A fun that ends the caller's poll in progress, or its next one that waits,
+%% with a timeout.
 waker() ->
     Pid = self(),
     fun() -> Pid ! {etui_wake}, nil end.

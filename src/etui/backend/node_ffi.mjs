@@ -80,8 +80,9 @@ export function monotonicMs() {
 
 // ─── Reading ──────────────────────────────────────────────────────
 
-/// Ends the read in progress, or the next one, with "". Resolves every waiter:
-/// one whose timeout already fired is still queued and would swallow the wake.
+/// Ends the read in progress, or the next one that waits, with "". Resolves
+/// every waiter: one whose timeout already fired is still queued and would
+/// swallow the wake.
 export function wake() {
   wakePending = true;
   while (inputResolvers.length > 0) inputResolvers.shift()(null);
@@ -91,6 +92,8 @@ export function wake() {
 export async function readChunk(timeoutMs) {
   if (inputBuffer.length > 0) return inputBuffer.shift();
   if (resizeQueue.length > 0) return "";
+  // A read that may not wait leaves the wake for the next one that may.
+  if (timeoutMs <= 0) return "";
   if (wakePending) {
     wakePending = false;
     return "";

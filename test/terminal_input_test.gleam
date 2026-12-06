@@ -197,3 +197,20 @@ pub fn a_wake_inside_the_escape_deadline_keeps_the_escape_test() {
   woken |> should.equal(backend.Tick)
   event |> should.equal(backend.KeyPress("esc"))
 }
+
+// A poll that does not wait leaves a wake for the next poll that does: the app
+// loop polls with no timeout to collect a burst, and must not lose a wake.
+@target(erlang)
+pub fn a_poll_that_does_not_wait_keeps_the_wake_test() {
+  let #(first, elapsed) =
+    with_replies_bits([], fn() {
+      let b = erlang.new()
+      erlang.waker()()
+      let assert Ok(#(first, s1)) = b.poll(erlang.blank_state(), 0)
+      let start = monotonic_ms(Millisecond)
+      let assert Ok(#(_, _)) = b.poll(s1, 5000)
+      #(first, monotonic_ms(Millisecond) - start)
+    })
+  first |> should.equal(backend.Tick)
+  { elapsed < 1000 } |> should.equal(True)
+}
