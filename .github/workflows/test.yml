@@ -11,16 +11,15 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: erlef/setup-beam@v1
         with:
-          otp-version: "28"
-          gleam-version: "1.16.0"
+          otp-version: "29"
+          gleam-version: "1.19.2"
           rebar3-version: "3"
-          # elixir-version: "1"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version: "26"
       - run: gleam deps download
       - run: gleam test
       # The suite has to run on JavaScript too, not just the smoke app. Several
@@ -30,3 +29,26 @@ jobs:
       - run: gleam test --target javascript
       - run: gleam format --check src test dev
       - run: gleam run --target javascript -m etui_js_smoke
+
+  # Slower checks, run on pull requests only: terminal restore on a real pty,
+  # and mutation tests that make sure the suite catches known regressions.
+  pr-checks:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: "29"
+          gleam-version: "1.19.2"
+          rebar3-version: "3"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+      - run: gleam deps download
+      # Compile first: the pty check gives each app 15 s to draw its first
+      # frame, and a cold build on a fresh runner can take longer.
+      - run: gleam build && gleam build --target javascript
+      - run: python3 dev/pty_cleanup_check.py
+      - run: python3 dev/check_unicode_mutations.py
+      - run: python3 dev/check_wake_mutations.py
