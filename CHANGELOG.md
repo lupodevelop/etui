@@ -2,6 +2,16 @@
 
 All notable changes to étui are listed here.
 
+## Unreleased
+
+### Changed
+
+- The app loops apply every event already waiting before they draw, so a
+  burst of input, such as a paste or fast typing, costs one frame instead of
+  one per event.
+- A wake is left for the next poll that waits: a poll with a timeout of 0 no
+  longer consumes it. ([#9](https://github.com/lupodevelop/etui/issues/9))
+
 ## 2.1.0 - 2026-12-05
 
 ### Added

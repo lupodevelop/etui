@@ -150,8 +150,8 @@ fn read_with_timeout_ffi(timeout_ms: Int) -> Result(String, ReadFailure) {
   panic as "etui/backend/erlang requires the Erlang target"
 }
 
-/// A function that cuts short the poll in progress, or the next one, of the
-/// process that made it. The poll returns `Tick`, so `on_event` runs and can
+/// A function that cuts short the poll in progress, or the next one that
+/// waits, of the process that made it. The poll returns `Tick`, so `on_event` runs and can
 /// look at whatever the caller left for it. Wakes sent before a poll starts
 /// count as one.
 ///

@@ -62,6 +62,19 @@ pub fn a_wake_during_a_poll_ends_only_that_poll_test() {
   { now_ms() - start >= 150 } |> should.equal(True)
 }
 
+// A poll that does not wait leaves a wake for the next poll that does.
+@target(javascript)
+pub fn a_poll_that_does_not_wait_keeps_the_wake_test() {
+  node.wake()
+  let b = node.new()
+  use first <- promise.await(b.poll(node.blank_state(), 0))
+  let assert Ok(#(event, state)) = first
+  event |> should.equal(backend.Tick)
+  let start = now_ms()
+  use _ <- promise.map(b.poll(state, 5000))
+  { now_ms() - start < 1000 } |> should.equal(True)
+}
+
 @target(javascript)
 @external(javascript, "./node_wake_test_ffi.mjs", "resize")
 fn resize(cols: Int, rows: Int) -> Nil

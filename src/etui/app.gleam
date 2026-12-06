@@ -67,7 +67,9 @@ fn cursor_frame(
 ///
 /// Lifecycle:
 /// 1. `b.init()`, enter raw mode, alt screen.
-/// 2. Loop: `render(state)` → emit ops → `b.poll()` → `on_event()`.
+/// 2. Loop: `render(state)` → emit ops → `b.poll()` → `on_event()`. Events
+///    already waiting go through `on_event()` too before the next render, so
+///    a burst of input costs one frame.
 /// 3. Exit when `should_quit(state)` returns `True`.
 /// 4. `b.cleanup()`, always runs, even on panic.
 ///
@@ -129,16 +131,41 @@ fn loop(
     Ok(bs2) ->
       case b.poll(bs2, poll_timeout_ms(state)) {
         Ok(#(event, bs3)) -> {
-          let next = on_event(event, state)
+          let #(next, bs4) =
+            drain(bs3, on_event(event, state), b.poll, on_event, should_quit)
           case should_quit(next) {
-            True -> #(next, bs3)
+            True -> #(next, bs4)
             False ->
-              loop(b, bs3, next, render, on_event, should_quit, poll_timeout_ms)
+              loop(b, bs4, next, render, on_event, should_quit, poll_timeout_ms)
           }
         }
         _ -> #(state, bs2)
       }
     _ -> #(state, bs)
+  }
+}
+
+@target(erlang)
+/// Apply the events that are already waiting, so a burst of input costs one
+/// draw instead of one per event. A poll that may not wait answers `Tick` once
+/// nothing is left, and leaves wakes for the next poll that waits. An error
+/// ends the batch; the next poll that waits meets it again.
+fn drain(
+  source: source,
+  state: state,
+  poll: fn(source, Int) -> Result(#(InputEvent, source), backend.Error),
+  on_event: fn(InputEvent, state) -> state,
+  should_quit: fn(state) -> Bool,
+) -> #(state, source) {
+  case should_quit(state) {
+    True -> #(state, source)
+    False ->
+      case poll(source, 0) {
+        Ok(#(backend.Tick, polled)) -> #(state, polled)
+        Ok(#(event, polled)) ->
+          drain(polled, on_event(event, state), poll, on_event, should_quit)
+        _ -> #(state, source)
+      }
   }
 }
 
@@ -198,12 +225,19 @@ fn drive_loop(
     Ok(drawn) ->
       case terminal.poll(drawn, poll_timeout_ms(state)) {
         Ok(#(event, polled)) -> {
-          let next = on_event(event, state)
+          let #(next, drained) =
+            drain(
+              polled,
+              on_event(event, state),
+              terminal.poll,
+              on_event,
+              should_quit,
+            )
           case should_quit(next) {
-            True -> #(next, polled)
+            True -> #(next, drained)
             False ->
               drive_loop(
-                polled,
+                drained,
                 next,
                 on_event,
                 should_quit,
@@ -257,8 +291,8 @@ pub fn run_buffered(
 /// auto-ticked every frame. Use when your UI has spinners, blinking widgets,
 /// marquees, or any frame-dependent animation, no manual tick needed.
 ///
-/// The animation advances once per event, whatever the event is: a timeout
-/// `Tick`, a key press, or a wake. Frequent wakes make it run faster.
+/// The animation advances once per frame drawn, and a frame follows every
+/// timeout `Tick`, wake, or batch of input. Frequent wakes make it run faster.
 ///
 /// ```gleam
 /// app.run_animated(
@@ -369,13 +403,19 @@ fn loop_js(
       promise.await(b.poll(bs2, poll_timeout_ms(state)), fn(poll_result) {
         case poll_result {
           Ok(#(event, bs3)) -> {
-            let next = on_event(event, state)
+            use #(next, bs4) <- promise.await(drain_js(
+              bs3,
+              on_event(event, state),
+              b.poll,
+              on_event,
+              should_quit,
+            ))
             case should_quit(next) {
-              True -> promise.resolve(#(next, bs3))
+              True -> promise.resolve(#(next, bs4))
               False ->
                 loop_js(
                   b,
-                  bs3,
+                  bs4,
                   next,
                   render,
                   on_event,
@@ -388,6 +428,31 @@ fn loop_js(
         }
       })
     _ -> promise.resolve(#(state, bs))
+  }
+}
+
+@target(javascript)
+/// Apply the events that are already waiting, so a burst of input costs one
+/// draw instead of one per event. Same rules as the Erlang `drain`.
+fn drain_js(
+  source: source,
+  state: state,
+  poll: fn(source, Int) ->
+    promise.Promise(Result(#(InputEvent, source), backend.Error)),
+  on_event: fn(InputEvent, state) -> state,
+  should_quit: fn(state) -> Bool,
+) -> promise.Promise(#(state, source)) {
+  case should_quit(state) {
+    True -> promise.resolve(#(state, source))
+    False -> {
+      use result <- promise.await(poll(source, 0))
+      case result {
+        Ok(#(backend.Tick, polled)) -> promise.resolve(#(state, polled))
+        Ok(#(event, polled)) ->
+          drain_js(polled, on_event(event, state), poll, on_event, should_quit)
+        _ -> promise.resolve(#(state, source))
+      }
+    }
   }
 }
 
@@ -444,12 +509,18 @@ fn drive_loop_js(
       promise.await(terminal.poll(drawn, poll_timeout_ms(state)), fn(result) {
         case result {
           Ok(#(event, polled)) -> {
-            let next = on_event(event, state)
+            use #(next, drained) <- promise.await(drain_js(
+              polled,
+              on_event(event, state),
+              terminal.poll,
+              on_event,
+              should_quit,
+            ))
             case should_quit(next) {
-              True -> promise.resolve(#(next, polled))
+              True -> promise.resolve(#(next, drained))
               False ->
                 drive_loop_js(
-                  polled,
+                  drained,
                   next,
                   on_event,
                   should_quit,
