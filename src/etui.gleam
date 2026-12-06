@@ -81,4 +81,4 @@
 /// | Help (key bindings) | `etui/widgets/help` |
 /// | Fieldset | `etui/widgets/fieldset` |
 /// | MultiSelect | `etui/widgets/multi_select` *(stateful)* |
-pub const version = "2.1.0"
+pub const version = "2.2.0"
