@@ -11,16 +11,15 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: erlef/setup-beam@v1
         with:
-          otp-version: "28"
-          gleam-version: "1.16.0"
+          otp-version: "29"
+          gleam-version: "1.19.2"
           rebar3-version: "3"
-          # elixir-version: "1"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version: "26"
       - run: gleam deps download
       - run: gleam test
       # The suite has to run on JavaScript too, not just the smoke app. Several
